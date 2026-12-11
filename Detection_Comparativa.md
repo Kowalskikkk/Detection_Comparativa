@@ -45,8 +45,11 @@ Il risultato è un *hijacking fingerprint*, calcolato mediante la correlazione d
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | AS relationships / routing topology | X | X | — | X | X | — |
 | Link prediction (SEAL) | X | — | — | — | — | — |
-| OPRT / Weighted Edit Distance / Clustering | — | X | — | — | — | — |
-| Routing role embedding / Path difference | — | — | — | X | — | — |
+| Observed Prefix’s Routing Tree (OPRT) | — | X | — | — | — | — |
+| Weighted Edit Distance (WED) | — | X | — | — | — | — |
+| Clustering | — | X | — | — | — | — |
+| Routing role embedding | — | — | — | X | — | — |
+| Path difference | — | — | — | X | — | — |
 | Local ground truth | — | — | X | — | — | — |
 | IRR | X | — | — | — | X | — |
 | Active data-plane measurements | — | — | — | — | X | X |
