@@ -1,43 +1,43 @@
-# Confronto tra i sistemi
+# Comparison of Detection Systems
 
 
 ## 1. METIS Detecting Fake AS-PATHs Based on Link Prediction
 
-METIS analizza gli *unseen AS links*. I link già conosciuti vengono esclusi usando il dataset CAIDA AS Relationships. Gli altri sono divisi in Type-1 links (con almeno un nuovo AS) e Type-2 links (tra AS già conosciuti). Per i primi usa tre regole; per i secondi usa il link predictor SEAL e sette regole per determinare il confidence score dei link sospetti.
+METIS analyzes *unseen AS links*. Known links are excluded using the CAIDA AS Relationships dataset. The remaining links are classified as Type-1 links (involving at least one new AS) and Type-2 links (between known ASes). For the former, METIS uses three rules; for the latter, it uses the SEAL link predictor and seven rules to determine the confidence score of suspicious links.
 
-Il modello usa anche informazioni provenienti da IRR e ASRank, tra cui posizione geografica, tipo e dimensione degli AS.
+The model also uses information from IRR and ASRank, including the geographical location, type, and size of ASes.
 
 ## 2. ARES Comprehensive Path Hijacking Detection via Routing Tree
 
-ARES costruisce un *Observed Prefix's Routing Tree* (OPRT) per ogni prefisso e confronta gli OPRT dei prefissi appartenenti allo stesso origin AS attraverso la *Weighted Edit Distance* (WED). I pesi degli archi dipendono dalla frequenza del link, dalla distanza geografica, da ASRank, dal numero di vantage point (VP) e dalla distanza dall'origin AS.
+ARES constructs an *Observed Prefix's Routing Tree* (OPRT) for each prefix and compares the OPRTs of prefixes belonging to the same origin AS using the *Weighted Edit Distance* (WED). Edge weights depend on link frequency, geographical distance, ASRank, the number of vantage points (VPs), and the distance from the origin AS.
 
-Gli alberi simili vengono raggruppati mediante clustering. La formazione di un nuovo cluster genera un candidato che viene valutato attraverso quattro heuristic rules (H1–H4). La soglia di clustering è ricavata dai dati storici mediante knee point e Median Absolute Deviation (MAD).
+Similar trees are grouped through clustering. The formation of a new cluster generates a candidate that is evaluated using four heuristic rules (H1–H4). The clustering threshold is derived from historical data using the knee point and Median Absolute Deviation (MAD).
 
 ## 3. ARTEMIS Neutralizing BGP Hijacking Within a Minute
 
-ARTEMIS confronta i BGP updates dei prefissi protetti con la configurazione locale, che contiene i prefissi, gli origin AS e i neighbor AS autorizzati. Per subprefix hijacking, squatting, Type-0 e Type-1 hijacking, il controllo si basa sulla configurazione dell'operatore.
+ARTEMIS compares BGP updates for protected prefixes with the local configuration, which contains authorized prefixes, origin ASes, and neighbor ASes. For subprefix hijacking, squatting, Type-0 and Type-1 hijacking, detection is based on the operator's configuration.
 
-Per Type-N hijacking con N ≥ 2 utilizza anche lo storico dei directed AS-links. Lo Stage 1 applica due regole sulla presenza del reverse AS-link e sugli AS comuni nei percorsi. Lo Stage 2, opzionale, permette di raccogliere ulteriori osservazioni e filtrare gli allarmi in base alla diffusione dell'evento.
+For Type-N hijacking with N ≥ 2, ARTEMIS also uses historical directed AS-links. Stage 1 applies two rules based on the presence of the reverse AS-link and common ASes in the paths. The optional Stage 2 collects additional observations and filters alarms based on the propagation of the event.
 
 ## 4. BEAM Learning with Semantics: Towards a Semantics-Aware Routing Anomaly Detection System
 
-BEAM apprende i *routing roles* degli AS mediante graph embedding, tenendo conto della gerarchia e della prossimità tra AS. Quando cambia una rotta BGP, confronta il vecchio e il nuovo AS-PATH attraverso una misura di differenza semantica (*path difference*), ottenuta allineando i due percorsi.
+BEAM learns the *routing roles* of ASes through graph embedding, taking into account the hierarchy and proximity of ASes. When a BGP route changes, it compares the old and new AS-PATHs using a measure of semantic difference (*path difference*), obtained by aligning the two paths.
 
-La decisione dipende dalla differenza tra i percorsi e dal numero di VP che osservano il cambiamento. Le relative soglie sono adattive. Non vengono utilizzate heuristic rules esplicite analoghe alle Type-1/Type-2 rules di METIS o alle H1–H4 di ARES.
+The decision depends on the difference between the paths and the number of VPs observing the change. The corresponding thresholds are adaptive. No explicit heuristic rules analogous to the Type-1/Type-2 rules of METIS or the H1–H4 rules of ARES are used.
 
 ## 5. HEAP Reliable Assessment of BGP Hijacking Attacks
 
-HEAP verifica la legittimità degli allarmi relativi a strict subMOAS. Non è un detector generalizzato di path hijacking: il suo obiettivo è ridurre i falsi positivi mediante tre tipi di evidenza: IRR, relazioni topologiche tra vittima e sospetto attaccante e *Cryptographic Assurance* con SSL/TLS.
+HEAP assesses the legitimacy of alarms related to strict subMOAS events. It is not a general-purpose path hijacking detector: its objective is to reduce false positives using three types of evidence: IRR, topological relationships between the victim and the suspected attacker, and *Cryptographic Assurance* using SSL/TLS.
 
-Se almeno uno dei filtri fornisce un'evidenza sufficiente secondo le ipotesi del metodo, l'evento viene legittimato. L'assenza di tale evidenza non dimostra che si tratti di un hijacking.
+If at least one filter provides sufficient evidence under the assumptions of the method, the event is classified as legitimate. The absence of such evidence does not establish that the event is a hijacking.
 
 ## 6. Argus Detecting Prefix Hijackings in the Internet with Argus
 
-L'*Anomaly Monitoring Module* (AMM) cerca origin AS, coppie e triple di AS non osservati in precedenza. Il *Live-IP Retrieving Module* (LRM) seleziona un IP rappresentativo del prefisso. Il *Hijacking Identification Module* (HIM) verifica la correlazione tra le rotte BGP e la raggiungibilità dell'IP da diversi looking glass e route server (*eyes*).
+The *Anomaly Monitoring Module* (AMM) looks for previously unseen origin ASes, AS pairs, and AS triples. The *Live-IP Retrieving Module* (LRM) selects a representative IP address within the prefix. The *Hijacking Identification Module* (HIM) examines the correlation between BGP routes and IP reachability from different looking glasses and route servers (*eyes*).
 
-Il risultato è un *hijacking fingerprint*, calcolato mediante la correlazione di Pearson. L'allarme dipende dal valore della correlazione e dalla sua persistenza nel tempo.
+The result is a *hijacking fingerprint*, computed using Pearson correlation. The alarm depends on the correlation value and its persistence over time.
 
-## 7. Confronto
+## 7. Comparison
 
 ### 7.1 Detection methods
 
@@ -72,104 +72,104 @@ Il risultato è un *hijacking fingerprint*, calcolato mediante la correlazione d
 | IRR inference / Topology analysis | — | — | — | — | X | — |
 | Origin Anomaly  / Policy Anomaly | — | — | — | — | — | X |
 
- BEAM non presenta una serie analoga di filtri manuali. 
+ BEAM does not use a comparable set of manual filters.
 
-## 8. Heuristic rules e thresholds
+## 8. Heuristic rules and thresholds
 
-Le condizioni logiche sono riportate anche quando non esiste una soglia numerica. Le finestre temporali e i pesi sono parametri operativi, non necessariamente cutoff di allarme.
+Logical conditions are also reported when no numerical threshold exists. Time windows and weights are operational parameters, not necessarily alarm cutoffs.
 
 ### METIS
 
-**Reliable links:** unione degli ultimi 6 mesi dei dataset CAIDA AS Relationships.
+**Reliable links:** union of the CAIDA AS Relationships datasets from the last 6 months.
 
-**Type-1 rules** — link sospetto se si verifica una delle condizioni:
+**Type-1 rules** — a link is suspicious if any of the following conditions holds:
 
-1. *Reserved ASN*: il nuovo ASN appartiene a uno spazio riservato.
-2. *WHOIS registration*: il nuovo ASN non è registrato presso nessuno dei 5 RIR.
-3. *Last hop*: il nuovo ASN non è l'ultimo AS del percorso. L'osservazione che più del 97% dei nuovi AS siano stub AS motiva la regola, ma non è una soglia.
+1. *Reserved ASN*: the new ASN belongs to a reserved ASN range.
+2. *WHOIS registration*: the new ASN is not registered with any of the 5 RIRs.
+3. *Last hop*: the new ASN is not the last AS in the path. The observation that more than 97% of new ASes are stub ASes motivates the rule but is not a threshold.
 
-**Type-2 rules** — SEAL prediction value > 0.8: link accettato; altrimenti viene calcolato il confidence score, inizialmente pari a 0:
+**Type-2 rules** — SEAL prediction value > 0.8: the link is accepted; otherwise, the confidence score is computed, starting from 0:
 
-1. *AS-PATH length*: lunghezza maggiore della soglia preimpostata → +1.
-2. *Single-digit ASN*: ASN a destra del link composto da una sola cifra → +1.
-3. *Edit distance*: distanza tra le rappresentazioni decimali degli ASN uguale a 1 → +1.
-4. *Loop*: il link sospetto appartiene a un loop nell'AS-PATH → +1.
-5. *Valley-free violation*: il percorso viola la valley-free rule → +1.
-6. *Traffic detour*: presenza di una deviazione del percorso → +1.
-7. *Domestic link*: il link sospetto è terminale e collega AS dello stesso paese → −2.
+1. *AS-PATH length*: path length exceeds the predefined threshold → +1.
+2. *Single-digit ASN*: the ASN on the right-hand side of the link consists of a single digit → +1.
+3. *Edit distance*: the edit distance between the decimal representations of the ASNs is equal to 1 → +1.
+4. *Loop*: the suspicious link is part of a loop in the AS-PATH → +1.
+5. *Valley-free violation*: the path violates the valley-free rule → +1.
+6. *Traffic detour*: the path contains a detour → +1.
+7. *Domestic link*: the suspicious link is the final link in the path and connects ASes in the same country → −2.
 
-Il valore della soglia di lunghezza, il criterio quantitativo del detour e gli eventuali cutoff del confidence score non sono verificati.
+The path length threshold, the quantitative criterion for the detour, and any confidence score cutoffs have not been verified.
 
 ### ARES
 
-1. **H1 – Partial edit distance:** considera solo il contributo dei nuovi link al confronto tra OPRT. Merge se la distanza parziale è inferiore alla soglia di clustering θ; la sola rimozione di link non contribuisce al costo di inserimento.
-2. **H2 – Size of new cluster:** un nuovo cluster con almeno 10 prefissi è considerato normale; il criterio sfrutta l'ipotesi che le variazioni di policy coinvolgano spesso molti prefissi.
-3. **H3 – Historical information:** un cluster è legittimato se esiste un OPRT storico normale con WED inferiore a θ.
-4. **H4 – Existing relationships:** esamina i link di peso elevato. Un link assente dal dataset CAIDA o che determina una valley-free violation mantiene l'evento sospetto. Non è verificato un numero preciso di link da esaminare.
+1. **H1 – Partial edit distance:** considers only the contribution of new links to the comparison between OPRTs. A merge occurs if the partial distance is below the clustering threshold θ; link removals alone do not contribute to the insertion cost.
+2. **H2 – Size of new cluster:** a new cluster containing at least 10 prefixes is considered normal; this criterion relies on the assumption that policy changes often affect many prefixes.
+3. **H3 – Historical information:** a cluster is classified as legitimate if a historical normal OPRT exists with a WED below θ.
+4. **H4 – Existing relationships:** examines links with high weights. A link that is absent from the CAIDA dataset or causes a valley-free violation keeps the event classified as suspicious. The exact number of links to examine has not been verified.
 
-**Thresholds e parametri:** θ = knee point + 4 MAD, calcolato sulle distanze di merge del giorno precedente; main cluster con più di 10 prefissi; snapshot ogni 5 minuti; stabilità del prefisso superiore a 3 minuti. Il route flap damping filtra le rotte instabili. Per i pesi degli archi: costanti C1 = C2 = 1000, link frequency 0.6 e geography (corretta mediante ASRank) 0.4; il peso viene ulteriormente corretto per numero di VP e distanza dall'origin. Questi pesi non sono soglie di allarme.
+**Thresholds and parameters:** θ = knee point + 4 MAD, computed from the merge distances of the previous day; main cluster containing more than 10 prefixes; snapshots every 5 minutes; prefix stability greater than 3 minutes. Route flap damping filters out unstable routes. For edge weights: constants C1 = C2 = 1000, link frequency 0.6 and geography (adjusted using ASRank) 0.4; the weight is further adjusted based on the number of VPs and the distance from the origin AS. These weights are not alarm thresholds.
 
 ### ARTEMIS
 
-- **Local ground truth:** un annuncio incompatibile con i prefissi, gli origin AS o i neighbor AS autorizzati è sufficiente per rilevare i rispettivi tipi di hijacking; non serve un cutoff statistico.
-- **Stage 1, Rule 1:** un nuovo directed AS-link è sospetto se il reverse AS-link non è presente nello storico.
-- **Stage 1, Rule 2:** se il reverse link è conosciuto, si controllano gli AS comuni a sinistra del link nei percorsi storici e nel nuovo percorso; un'intersezione non vuota mantiene il sospetto.
-- **Stage 2 (optional):** attesa di 5 minuti negli esperimenti e numero minimo di monitor distinti. I cutoff 2, 4 e 20 sono configurazioni alternative valutate nel paper.
+- **Local ground truth:** an announcement inconsistent with the authorized prefixes, origin ASes, or neighbor ASes is sufficient to detect the corresponding types of hijacking; no statistical cutoff is required.
+- **Stage 1, Rule 1:** a new directed AS-link is suspicious if the reverse AS-link is absent from the historical data.
+- **Stage 1, Rule 2:** if the reverse link is known, the common ASes to the left of the link in historical paths and in the new path are examined; a non-empty intersection keeps the event classified as suspicious.
+- **Stage 2 (optional):** a waiting period of 5 minutes in the experiments and a minimum number of distinct monitors. The cutoffs of 2, 4, and 20 are alternative configurations evaluated in the paper.
 
-**Historical window:** 10 mesi per lo storico dei link. La configurazione locale e le due regole hanno ruoli diversi: la prima verifica l'autorizzazione, le seconde inferiscono il sospetto sulla base dei percorsi osservati.
+**Historical window:** 10 months of link history. The local configuration and the two rules serve different purposes: the former verifies authorization, while the latter identify suspicious events based on observed paths.
 
 ### BEAM
 
-Non sono presenti heuristic rules esplicite di filtraggio analoghe a quelle di METIS e ARES. Le decisioni si basano sui seguenti threshold:
+There are no explicit heuristic filtering rules analogous to those of METIS and ARES. Decisions are based on the following thresholds:
 
-- **Path difference threshold:** il cambio di percorso è sospetto quando la differenza supera th_d.
-- **VP threshold :** l'evento è anomalo quando il numero di VP distinte che osservano cambiamenti sospetti supera th_v.
-- **Sliding window / historical reference:** 2 ore nella valutazione; i due threshold sono ricavati dalle distribuzioni storiche tramite knee point (kneed). Non hanno un valore numerico universale.
+- **Path difference threshold:** a path change is suspicious when the difference exceeds th_d.
+- **VP threshold:** an event is anomalous when the number of distinct VPs observing suspicious changes exceeds th_v.
+- **Sliding window / historical reference:** 2 hours in the evaluation; the two thresholds are derived from historical distributions using the knee point (kneed). They do not have universal numerical values.
 
-Le euristiche proposte come sviluppi futuri per le rotte persistenti e per i MOAS legittimi non fanno parte del detector valutato nel paper.
+The heuristics proposed as future work for persistent routes and legitimate MOAS events are not part of the detector evaluated in the paper.
 
 ### HEAP
 
-**Strict subMOAS:** il più specifico deve essere strettamente contenuto nel prefisso padre e soddisfare la condizione di conflitto di origine definita nel paper.
+**Strict subMOAS:** the more-specific prefix must be strictly contained within the parent prefix and satisfy the origin conflict condition defined in the paper.
 
 **IRR:**
 
-1. Relazione commerciale o amministrativa tra gli AS: deve esistere almeno un percorso idoneo nel grafo IRR (import, organizzazione o maintainer comune).
-2. Diritto d'uso del prefisso: deve esistere almeno un percorso IRR che colleghi il prefisso al suo origin sospetto attraverso le relazioni di autorizzazione.
+1. Business or administrative relationship between ASes: at least one suitable path must exist in the IRR graph (import, common organization, or common maintainer).
+2. Right to use the prefix: at least one IRR path must exist that connects the prefix to its suspected origin AS through authorization relationships.
 
-**Topology analysis:** è sufficiente almeno un AS-PATH idoneo in cui la vittima preceda il sospetto attaccante, leggendo il percorso da sinistra a destra (monitor → origin). Si tratta di una condizione di legittimazione basata sulla topologia, non di un controllo valley-free generale.
+**Topology analysis:** at least one suitable AS-PATH in which the victim precedes the suspected attacker is sufficient, reading the path from left to right (monitor → origin). This is a topology-based condition for establishing legitimacy, not a general valley-free check.
 
 **Cryptographic Assurance (SSL/TLS):**
 
-1. Disponibilità di almeno un host TLS nel prefisso con chiave pubblica nota prima dell'evento.
-2. Unicità della chiave nella ground truth (è ammesso il riuso sullo stesso host per protocolli diversi).
-3. Esclusione degli host coinvolti in subMOAS durante la raccolta della ground truth.
-4. Persistenza dell'evento durante la scansione; scarto delle misure non riferibili all'evento.
-5. Handshake SSL/TLS riuscito.
-6. Almeno una chiave pubblica invariata rispetto alla ground truth: evidenza di legittimità secondo il filtro.
+1. Availability of at least one TLS host within the prefix whose public key was known before the event.
+2. Uniqueness of the key in the ground truth (reuse on the same host for different protocols is allowed).
+3. Exclusion of hosts involved in subMOAS events during ground truth collection.
+4. Persistence of the event during the scan; measurements that cannot be attributed to the event are discarded.
+5. Successful SSL/TLS handshake.
+6. At least one public key remains unchanged compared to the ground truth: evidence of legitimacy according to the filter.
 
-**Parametri di raccolta:** snapshot BGP ogni 2 ore nell'esperimento; snapshot IRR giornalieri. Non sono soglie minime di durata di un hijacking. Le percentuali di legittimazione e di chiavi invariate riportate nei risultati non sono cutoff decisionali.
+**Data collection parameters:** BGP snapshots every 2 hours in the experiment; daily IRR snapshots. These are not minimum hijacking duration thresholds. The percentages of events classified as legitimate and of unchanged keys reported in the results are not decision cutoffs.
 
 ### Argus
 
 **Anomaly Monitoring Module (AMM):**
 
-1. **Origin Anomaly (OA):** origin AS non presente nello storico del prefisso.
-2. **Adjacency Anomaly (AA):** coppia consecutiva di AS non presente nello storico.
-3. **Policy Anomaly (PA):** tripla consecutiva di AS non presente nello storico.
+1. **Origin Anomaly (OA):** origin AS not present in the prefix's historical data.
+2. **Adjacency Anomaly (AA):** consecutive AS pair not present in the historical data.
+3. **Policy Anomaly (PA):** consecutive AS triple not present in the historical data.
 
-Le voci inattive da più di 2 mesi vengono rimosse dal database. Le anomalie verificate come normali vengono aggiunte allo storico.
+Entries that have been inactive for more than 2 months are removed from the database. Anomalies verified as normal are added to the historical data.
 
-**Live-IP Retrieving Module (LRM):** l'IP deve appartenere al prefisso anomalo, ma non a un suo più specifico già annunciato. Si preferisce un IP attualmente raggiungibile; in mancanza si seleziona quello storicamente più attivo.
+**Live-IP Retrieving Module (LRM):** the IP address must belong to the anomalous prefix but not to any of its already announced more-specific prefixes. A currently reachable IP address is preferred; otherwise, the historically most active IP address is selected.
 
 **Hijacking Identification Module (HIM):**
 
-- **Fingerprint threshold :** correlazione di Pearson > 0.6.
-- **Duration threshold :** Pearson deve restare sopra μ per almeno 10 secondi per identificare uno stable hijacking.
-- **Observation window :** 120 secondi dopo l'anomalia.
-- **Sampling interval:** 1 secondo per le misure BGP e ping.
+- **Fingerprint threshold:** Pearson correlation > 0.6.
+- **Duration threshold:** Pearson correlation must remain above μ for at least 10 seconds to identify a stable hijacking.
+- **Observation window:** 120 seconds after the anomaly.
+- **Sampling interval:** 1 second for BGP and ping measurements.
 
-I valori μ = 0.6 e T = 10 s sono i default riportati nel paper. Il numero di eyes è un parametro di deployment, non un cutoff di allarme; 40 nella configurazione sperimentale di riferimento.
+The values μ = 0.6 and T = 10 s are the defaults reported in the paper. The number of eyes is a deployment parameter, not an alarm cutoff; 40 in the reference experimental configuration.
 
 ## PAPER
 
