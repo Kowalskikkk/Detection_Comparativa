@@ -39,137 +39,245 @@ The result is a *hijacking fingerprint*, computed using Pearson correlation. The
 
 ## 7. Comparison
 
-### 7.1 Detection methods
+The papers do not define the boundary between method and heuristic, so this comparison uses its own criterion. Each element belongs to one category only:
 
-| Method | METIS  | ARES | ARTEMIS | BEAM | HEAP | Argus |
+- **Data source**: *where* the information comes from.
+- **Method**: *how* the system processes the data to obtain a score, a comparison, or a piece of evidence.
+- **Heuristic**: a hand-written "if… then…" rule based on what *usually* happens. It can be wrong even when the data are correct.
+
+### 7.1 Overview
+
+| System | Data sources | Method | Heuristics |
+|---|---|---|---|
+| **METIS** | BGP, CAIDA AS Relationships, RIR records, AS country | Comparison with known links, then link prediction (SEAL) | Type-1 rules flag links with a new AS; Type-2 rules rank the links rejected by SEAL |
+| **ARES** | BGP, routing history, CAIDA AS Relationships, ASRank, AS location | OPRT + WED + clustering | H1–H4 reduce false alarms |
+| **ARTEMIS** | BGP, routing history, operator configuration | Comparison with the configuration; for N ≥ 2, comparison with known links | Rules 1 and 2 and Stage 2 decide which new links raise an alarm (only N ≥ 2) |
+| **BEAM** | BGP, routing history, CAIDA AS Relationships | Routing role embedding + path difference | None |
+| **HEAP** | External alarms, BGP, IRR, active measurements | Search for registered relationships in IRR; TLS key comparison | Topology analysis, one of the three filters |
+| **Argus** | BGP, routing history, active measurements | Comparison with known origins, pairs, and triples, then hijacking fingerprint | None |
+
+### 7.2 Data sources
+
+Only the data used by the system to reach a decision are listed, not those used by the authors for simulation or validation.
+
+| Data source | METIS | ARES | ARTEMIS | BEAM | HEAP | Argus |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
-| AS relationships / routing topology | X | X | — | X | X | — |
+| Routing history | — | X | X | X | — | X |
+| CAIDA AS Relationships | X | X | — | X | — | — |
+| ASRank | — | X | — | — | — | — |
+| AS location | X | X | — | — | — | — |
+| RIR registration records | X | — | — | — | — | — |
+| IRR | — | — | — | — | X | — |
+| Operator configuration (local ground truth) | — | — | X | — | — | — |
+| External alarms | — | — | — | — | X | — |
+| Active measurements | — | — | — | — | X | X |
+
+**What each source is**
+
+- **Routing history**: what the system has already observed and stored as a reference, such as past links and origins (ARTEMIS, Argus), normal routing trees (ARES), or recent route changes used to set the thresholds (BEAM).
+- **CAIDA AS Relationships**: a public dataset that lists which ASes are connected and whether they are customer–provider or peers.
+- **ASRank**: a CAIDA ranking that indicates how high an AS is in the Internet hierarchy.
+- **AS location**: the country or geographical position of an AS.
+- **RIR registration records**: the records of the five regional registries that assign AS numbers; METIS also uses the list of reserved AS numbers.
+- **IRR**: Internet Routing Registries, public databases in which operators declare who manages a prefix, which AS may announce it, and their routing policies.
+- **Operator configuration (local ground truth)**: the list, provided by the network operator, of its own prefixes, authorized origin ASes, and neighbor ASes.
+- **External alarms**: suspicious events reported by another detection system, which HEAP receives as input.
+- **Active measurements**: real traffic sent to the affected prefix to see what responds: TLS connections in HEAP, `ping` in Argus.
+
+### 7.3 Methods
+
+| Method | METIS | ARES | ARTEMIS | BEAM | HEAP | Argus |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| Comparison with known links or origins | X | — | X | — | — | X |
+| Comparison with the operator configuration | — | — | X | — | — | — |
 | Link prediction (SEAL) | X | — | — | — | — | — |
 | Observed Prefix’s Routing Tree (OPRT) | — | X | — | — | — | — |
 | Weighted Edit Distance (WED) | — | X | — | — | — | — |
 | Clustering | — | X | — | — | — | — |
 | Routing role embedding | — | — | — | X | — | — |
 | Path difference | — | — | — | X | — | — |
-| Local ground truth | — | — | X | — | — | — |
-| IRR | X | — | — | — | X | — |
-| Active data-plane measurements | — | — | — | — | X | X |
-| Cryptographic Assurance (SSL/TLS) | — | — | — | — | X | — |
+| Search for registered relationships | — | — | — | — | X | — |
+| TLS key comparison (Cryptographic Assurance) | — | — | — | — | X | — |
 | Hijacking fingerprint (Pearson correlation) | — | — | — | — | — | X |
 
-### 7.2 Heuristic rules
+**What each method means**
 
+- **Comparison with known links or origins**: checks whether a link between two ASes, the origin of a prefix, or a sequence of three ASes has been seen before; if not, it must be examined. METIS and ARTEMIS check links only; Argus checks all three (Adjacency, Origin, and Policy Anomaly).
+- **Comparison with the operator configuration**: checks whether the announced prefix, its origin AS, and its neighbor AS are among those authorized by the operator.
+- **Link prediction (SEAL)**: a neural network estimates, from the known AS graph, how likely it is that a never-seen link between two ASes really exists.
+- **Observed Prefix's Routing Tree (OPRT)**: the tree formed by all the AS-PATHs that the vantage points use to reach a prefix, with the origin AS as its root.
+- **Weighted Edit Distance (WED)**: measures how different two routing trees are by adding up the weights of the links that must be added, removed, or changed to turn one into the other.
+- **Clustering**: groups the prefixes of the same origin AS that have similar routing trees; a new group that does not fit the existing ones is a possible anomaly.
+- **Routing role embedding**: represents each AS as a numerical vector, so that ASes with a similar position and similar neighbors in the Internet have similar vectors.
+- **Path difference**: a score of how much the roles of the ASes change between the old and the new path of a route; a high score means an unusual change.
+- **Search for registered relationships**: looks in the IRR data for a chain of records that links the two ASes, or the prefix to its suspected origin; if it exists, the event is considered legitimate.
+- **TLS key comparison (Cryptographic Assurance)**: checks whether a server in the prefix still presents the same public key as before the event; if so, the traffic is assumed to reach the legitimate owner.
+- **Hijacking fingerprint (Pearson correlation)**: measures whether the observation points that receive the suspicious route are the same ones that can no longer reach the prefix; a value close to 1 indicates a hijacking.
 
-| Method | METIS | ARES | ARTEMIS | BEAM | HEAP | Argus |
+### 7.4 Heuristic rules
+
+A **heuristic** is a rule or weight designed by hand, based on how routing or attacks *usually* behave, that is used to select, confirm, or discard a suspicious event. It is not learned by a model, although its threshold may be computed from data. It can be wrong even when the data are correct, because legitimate events can break it and attackers can try to satisfy it.
+
+| Heuristic | METIS | ARES | ARTEMIS | BEAM | HEAP | Argus |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
-| Unseen AS links / Adjacency Anomaly (AA) | X | X | X | — | — | X |
-| ASN registration / ASN and AS-PATH rules | X | — | — | — | — | — |
+| Unseen routing elements | X | X | X | — | — | X |
+| ASN validity | X | — | — | — | — | — |
+| ASN and AS-PATH plausibility | X | — | — | — | — | — |
 | Valley-free violation | X | X | — | — | — | — |
-| AS geography / Traffic detour | X | — | — | — | — | — |
-| Partial edit distance | — | X | — | — | — | — |
-| Size of new cluster | — | X | — | — | — | — |
-| Historical information | — | X | — | — | — | — |
-| Reverse AS-link / Common ASes | — | — | X | — | — | — |
-| IRR inference / Topology analysis | — | — | — | — | X | — |
-| Origin Anomaly  / Policy Anomaly | — | — | — | — | — | X |
+| AS geography | X | X | — | — | — | — |
+| Link direction and common ASes | — | — | X | — | — | — |
+| Routing tree similarity | — | X | — | — | — | — |
+| Event extent | — | X | X | X | — | — |
+| Event duration | — | X | — | — | — | X |
+| Evidence of legitimacy | — | — | — | — | X | — |
 
- BEAM does not use a comparable set of manual filters.
+**What each heuristic means**
+
+- **Unseen routing elements**: something in the route has never been observed before, or is absent from the reference data, so it must be examined.
+- **ASN validity**: an AS number that is not officially assigned should not appear on the Internet.
+- **ASN and AS-PATH plausibility**: the path has features that are rare in normal routes or suggest a configuration mistake.
+- **Valley-free violation**: the path breaks the usual commercial rules between customers, providers, and peers.
+- **AS geography**: the position of the ASes makes a link or path more or less credible.
+- **Link direction and common ASes**: a new link is more credible if it was also seen in the opposite direction, unless one AS could have forged both.
+- **Routing tree similarity**: a new routing tree similar to a known normal one is considered legitimate.
+- **Event extent**: the number of prefixes or observation points involved helps to separate attacks from normal changes or noise.
+- **Event duration**: short-lived changes are ignored because they are often temporary instability.
+- **Evidence of legitimacy**: the event is considered legitimate if there is a plausible relationship between the ASes, or between the prefix and its origin AS.
+
 
 ## 8. Heuristic rules and thresholds
 
-Logical conditions are also reported when no numerical threshold exists. Time windows and weights are operational parameters, not necessarily alarm cutoffs.
+For each threshold, the origin is one of the following:
+
+- **Computed**: derived from data by the system.
+- **Hardcoded, justified**: fixed, but supported in the paper by a test, an argument, or a citation.
+- **Hardcoded, unjustified**: fixed, and the paper gives no reason for that value.
+- **Operator-set**: chosen by whoever deploys the system.
 
 ### METIS
 
-**Reliable links:** union of the CAIDA AS Relationships datasets from the last 6 months.
+**Heuristics:**
 
-**Type-1 rules** — a link is suspicious if any of the following conditions holds:
+*Type-1 rules (link with a new AS): one is enough to make the link suspicious.*
 
-1. *Reserved ASN*: the new ASN belongs to a reserved ASN range.
-2. *WHOIS registration*: the new ASN is not registered with any of the 5 RIRs.
-3. *Last hop*: the new ASN is not the last AS in the path. The observation that more than 97% of new ASes are stub ASes motivates the rule but is not a threshold.
+- **Reserved ASN**: the new ASN belongs to a reserved range.
+- **Unregistered ASN**: the new ASN is not registered with any of the five RIRs.
+- **Last hop**: the new ASN is not the last AS in the path; 97% of new ASes are stubs.
 
-**Type-2 rules** — SEAL prediction value > 0.8: the link is accepted; otherwise, the confidence score is computed, starting from 0:
+*Type-2 rules (link between known ASes, rejected by SEAL): each rule changes a suspicion score that starts from 0.*
 
-1. *AS-PATH length*: path length exceeds the predefined threshold → +1.
-2. *Single-digit ASN*: the ASN on the right-hand side of the link consists of a single digit → +1.
-3. *Edit distance*: the edit distance between the decimal representations of the ASNs is equal to 1 → +1.
-4. *Loop*: the suspicious link is part of a loop in the AS-PATH → +1.
-5. *Valley-free violation*: the path violates the valley-free rule → +1.
-6. *Traffic detour*: the path contains a detour → +1.
-7. *Domestic link*: the suspicious link is the final link in the path and connects ASes in the same country → −2.
+- **AS-PATH length**: the number of unique ASes exceeds the threshold → +1.
+- **Single-digit ASN**: the link is at the end of the path and contains a single-digit ASN → +1.
+- **Edit distance**: the two ASNs differ by at most one edit → +1.
+- **Loop**: the link is part of a loop → +1.
+- **Valley-free violation**: the path violates the valley-free rule → +1.
+- **Traffic detour**: the path leaves a country and then returns to it → +1.
+- **Domestic link**: the link is the last one and connects ASes in the same country → −2.
 
-The path length threshold, the quantitative criterion for the detour, and any confidence score cutoffs have not been verified.
+**Thresholds:**
+
+| Threshold | Value | Origin |
+|---|---|---|
+| SEAL prediction value | 0.8 | Hardcoded, justified: crossing point of precision and recall, but on the same evaluation data |
+| Reliable link history | 6 months | Hardcoded, justified: knee point of the number of links |
+| ASN edit distance | ≤ 1 | Hardcoded, justified: typing errors produce similar ASNs |
+| Path length | 9 | Hardcoded, unjustified: twice the measured average (about 4.5), but the factor 2 is not explained |
+| Rule scores | +1, −2 | Hardcoded, unjustified |
+| Suspicion levels | > 0 high, 0 medium, < 0 low | Hardcoded, unjustified |
 
 ### ARES
 
-1. **H1 – Partial edit distance:** considers only the contribution of new links to the comparison between OPRTs. A merge occurs if the partial distance is below the clustering threshold θ; link removals alone do not contribute to the insertion cost.
-2. **H2 – Size of new cluster:** a new cluster containing at least 10 prefixes is considered normal; this criterion relies on the assumption that policy changes often affect many prefixes.
-3. **H3 – Historical information:** a cluster is classified as legitimate if a historical normal OPRT exists with a WED below θ.
-4. **H4 – Existing relationships:** examines links with high weights. A link that is absent from the CAIDA dataset or causes a valley-free violation keeps the event classified as suspicious. The exact number of links to examine has not been verified.
+**Heuristics:**
 
-**Thresholds and parameters:** θ = knee point + 4 MAD, computed from the merge distances of the previous day; main cluster containing more than 10 prefixes; snapshots every 5 minutes; prefix stability greater than 3 minutes. Route flap damping filters out unstable routes. For edge weights: constants C1 = C2 = 1000, link frequency 0.6 and geography (adjusted using ASRank) 0.4; the weight is further adjusted based on the number of VPs and the distance from the origin AS. These weights are not alarm thresholds.
+- **H1 – Partial edit distance**: only new links count in the comparison between OPRTs; if the distance is below θ, the clusters are merged.
+- **H2 – Size of new cluster**: a new cluster with at least 10 prefixes is considered normal.
+- **H3 – Historical information**: a cluster is legitimate if a normal OPRT of the past has a WED below θ.
+- **H4 – Existing relationships**: a high-weight link that is absent from CAIDA or causes a valley-free violation keeps the event suspicious.
+- **Link weights**: links that are rare, geographically long, close to the origin AS, or seen by many VPs count more.
+
+**Thresholds:**
+
+| Threshold | Value | Origin |
+|---|---|---|
+| Clustering threshold θ | Knee point + 4 MAD | Computed from the merge distances of the previous day; the factor 4 is hardcoded, unjustified |
+| Main cluster / H2 | > 10 / ≥ 10 prefixes | Hardcoded, justified: larger groups are rare, and hijackings usually affect few prefixes |
+| Frequency and geography weights | 0.6 and 0.4 | Hardcoded, justified: tested on six historical events, also used in the evaluation |
+| Constants C1 and C2 | 1000 | Hardcoded, justified by reasoning, not tested |
+| Factor in the depth penalty | 2 | Hardcoded, unjustified |
+| Prefix stability | > 3 minutes | Hardcoded, justified: typical BGP convergence time |
+| Snapshot interval | 5 minutes | Hardcoded, unjustified |
+| Number of links examined in H4 | Not reported | The paper only says "higher-weighted links" |
 
 ### ARTEMIS
 
-- **Local ground truth:** an announcement inconsistent with the authorized prefixes, origin ASes, or neighbor ASes is sufficient to detect the corresponding types of hijacking; no statistical cutoff is required.
-- **Stage 1, Rule 1:** a new directed AS-link is suspicious if the reverse AS-link is absent from the historical data.
-- **Stage 1, Rule 2:** if the reverse link is known, the common ASes to the left of the link in historical paths and in the new path are examined; a non-empty intersection keeps the event classified as suspicious.
-- **Stage 2 (optional):** a waiting period of 5 minutes in the experiments and a minimum number of distinct monitors. The cutoffs of 2, 4, and 20 are alternative configurations evaluated in the paper.
+**Heuristics (only Type-N, N ≥ 2):**
 
-**Historical window:** 10 months of link history. The local configuration and the two rules serve different purposes: the former verifies authorization, while the latter identify suspicious events based on observed paths.
+- **Rule 1 – Reverse AS-link**: a new link is suspicious if the opposite direction is absent from the history.
+- **Rule 2 – Common ASes**: if the reverse link is known, the new link is still suspicious when an AS that precedes it in all historical paths also appears in the new path.
+- **Stage 2 (optional)**: after a waiting period, the reverse link is checked again; events seen by too few monitors can be ignored.
+
+The other hijacking types use no heuristic: the announcement is compared with the operator's configuration.
+
+**Thresholds:**
+
+| Threshold | Value | Origin |
+|---|---|---|
+| Link history | 10 months | Hardcoded, justified: long enough to observe most backup routes |
+| Stage 2 waiting period | 5 minutes | Default, justified by BGP convergence time; configurable by the operator |
+| Minimum number of monitors | 2, 4, and 20 evaluated | Operator-set: the paper recommends no value |
 
 ### BEAM
 
-There are no explicit heuristic filtering rules analogous to those of METIS and ARES. Decisions are based on the following thresholds:
+**Heuristics:**
 
-- **Path difference threshold:** a path change is suspicious when the difference exceeds th_d.
-- **VP threshold:** an event is anomalous when the number of distinct VPs observing suspicious changes exceeds th_v.
-- **Sliding window / historical reference:** 2 hours in the evaluation; the two thresholds are derived from historical distributions using the knee point (kneed). They do not have universal numerical values.
+- **Minimum number of VPs**: an event is anomalous only if enough distinct VPs observe suspicious path changes.
 
-The heuristics proposed as future work for persistent routes and legitimate MOAS events are not part of the detector evaluated in the paper.
+There are no manual rules comparable to those of METIS and ARES: the main decision depends on the path difference.
+
+**Thresholds:**
+
+| Threshold | Value | Origin |
+|---|---|---|
+| Path difference th_d | Variable | Computed: knee point of the path differences of legitimate changes |
+| Number of VPs th_v | Variable | Computed in a similar way |
+| Reference period for th_d and th_v | 2 hours | Hardcoded, unjustified |
 
 ### HEAP
 
-**Strict subMOAS:** the more-specific prefix must be strictly contained within the parent prefix and satisfy the origin conflict condition defined in the paper.
+**Heuristics (each one is sufficient to consider the event legitimate):**
 
-**IRR:**
+- **IRR inference**: a chain of IRR records links the two ASes (import, common organization, or common maintainer), or gives the origin AS the right to use the prefix.
+- **Topology analysis**: in at least one suitable AS-PATH, the suspected attacker is downstream of the victim.
 
-1. Business or administrative relationship between ASes: at least one suitable path must exist in the IRR graph (import, common organization, or common maintainer).
-2. Right to use the prefix: at least one IRR path must exist that connects the prefix to its suspected origin AS through authorization relationships.
+The third filter, *Cryptographic Assurance*, is not a heuristic: the event is legitimate if at least one TLS host in the prefix still presents the unique public key recorded before the event.
 
-**Topology analysis:** at least one suitable AS-PATH in which the victim precedes the suspected attacker is sufficient, reading the path from left to right (monitor → origin). This is a topology-based condition for establishing legitimacy, not a general valley-free check.
+**Thresholds:**
 
-**Cryptographic Assurance (SSL/TLS):**
-
-1. Availability of at least one TLS host within the prefix whose public key was known before the event.
-2. Uniqueness of the key in the ground truth (reuse on the same host for different protocols is allowed).
-3. Exclusion of hosts involved in subMOAS events during ground truth collection.
-4. Persistence of the event during the scan; measurements that cannot be attributed to the event are discarded.
-5. Successful SSL/TLS handshake.
-6. At least one public key remains unchanged compared to the ground truth: evidence of legitimacy according to the filter.
-
-**Data collection parameters:** BGP snapshots every 2 hours in the experiment; daily IRR snapshots. These are not minimum hijacking duration thresholds. The percentages of events classified as legitimate and of unchanged keys reported in the results are not decision cutoffs.
+HEAP has no numerical decision threshold: one valid piece of evidence is enough. BGP data every 2 hours and daily IRR data follow the publication intervals of the sources.
 
 ### Argus
 
-**Anomaly Monitoring Module (AMM):**
+**Heuristics:**
 
-1. **Origin Anomaly (OA):** origin AS not present in the prefix's historical data.
-2. **Adjacency Anomaly (AA):** consecutive AS pair not present in the historical data.
-3. **Policy Anomaly (PA):** consecutive AS triple not present in the historical data.
+- **Origin Anomaly (OA)**: the origin AS is not in the prefix's history.
+- **Adjacency Anomaly (AA)**: a pair of consecutive ASes is not in the history.
+- **Policy Anomaly (PA)**: a triple of consecutive ASes is not in the history.
+- **Correlation duration**: a hijacking is stable only if the correlation stays high for long enough.
 
-Entries that have been inactive for more than 2 months are removed from the database. Anomalies verified as normal are added to the historical data.
+OA, AA, and PA only select the events to examine. The decision depends on the correlation between BGP routes and the reachability of a live IP address in the prefix.
 
-**Live-IP Retrieving Module (LRM):** the IP address must belong to the anomalous prefix but not to any of its already announced more-specific prefixes. A currently reachable IP address is preferred; otherwise, the historically most active IP address is selected.
+**Thresholds:**
 
-**Hijacking Identification Module (HIM):**
+| Threshold | Value | Origin |
+|---|---|---|
+| Pearson correlation μ | > 0.6 | Hardcoded, justified: tested on false positives only |
+| Correlation duration T | ≥ 10 seconds | Hardcoded, justified: tested on false positives only |
+| Observation window | 120 seconds | Hardcoded, justified: BGP often converges in less than 2 minutes |
+| Sampling interval | 1 second | Hardcoded, justified by feasibility, not accuracy |
+| Number of eyes | 40–80 per event | Minimum: hardcoded, justified by a test; maximum: hardcoded, unjustified |
+| Removal of inactive entries | 2 months | Hardcoded, unjustified |
 
-- **Fingerprint threshold:** Pearson correlation > 0.6.
-- **Duration threshold:** Pearson correlation must remain above μ for at least 10 seconds to identify a stable hijacking.
-- **Observation window:** 120 seconds after the anomaly.
-- **Sampling interval:** 1 second for BGP and ping measurements.
-
-The values μ = 0.6 and T = 10 s are the defaults reported in the paper. The number of eyes is a deployment parameter, not an alarm cutoff; 40 in the reference experimental configuration.
+**In short:** only ARES and BEAM compute their main thresholds from data, and both keep hardcoded constants inside the calculation.
 
 ## PAPER
 
