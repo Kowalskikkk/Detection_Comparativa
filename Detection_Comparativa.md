@@ -39,84 +39,65 @@ The result is a *hijacking fingerprint*, computed using Pearson correlation. The
 
 ## 7. Comparison
 
-The papers do not define the boundary between method and heuristic, so this comparison uses its own criterion. Each element belongs to one category only:
+The papers do not use a common definition of a heuristic parameter. This comparison therefore distinguishes:
 
-- **Data source**: *where* the information comes from.
-- **Method**: *how* the system processes the data to obtain a score, a comparison, or a piece of evidence.
-- **Heuristic**: a hand-written "if… then…" rule based on what *usually* happens. It can be wrong even when the data are correct.
+- **Input type:** information consumed by the detector (not by the evaluator alone).
+- **Method:** algorithm that transforms input into a score, representation or piece of evidence.
+- **Heuristic:** an explicit, manually designed rule or weighting assumption about normal or anomalous routing. A threshold can be data-derived even when the decision rule is handcrafted.
+- **Decision threshold:** a numerical cutoff that affects the classification. Operating settings and trained neural-network parameters are listed separately, not counted as heuristic rules.
 
 ### 7.1 Overview
 
-| System | Data sources | Method | Heuristics |
+| System | Main input types | Detection method | Heuristic component |
 |---|---|---|---|
-| **METIS** | BGP, CAIDA AS Relationships, RIR records, AS country | Comparison with known links, then link prediction (SEAL) | Type-1 rules flag links with a new AS; Type-2 rules rank the links rejected by SEAL |
-| **ARES** | BGP, routing history, CAIDA AS Relationships, ASRank, AS location | OPRT + WED + clustering | H1–H4 reduce false alarms |
-| **ARTEMIS** | BGP, routing history, operator configuration | Comparison with the configuration; for N ≥ 2, comparison with known links | Rules 1 and 2 and Stage 2 decide which new links raise an alarm (only N ≥ 2) |
-| **BEAM** | BGP, routing history, CAIDA AS Relationships | Routing role embedding + path difference | None |
-| **HEAP** | External alarms, BGP, IRR, active measurements | Search for registered relationships in IRR; TLS key comparison | Topology analysis, one of the three filters |
-| **Argus** | BGP, routing history, active measurements | Comparison with known origins, pairs, and triples, then hijacking fingerprint | None |
+| **METIS** | BGP paths, AS relationships, registration and AS attributes | Known-link lookup + SEAL link prediction | Type-1 and Type-2 rules |
+| **ARES** | BGP paths from VPs, historical trees, AS relationships, ASRank and location | OPRT construction + WED + clustering | H1–H4 and handcrafted edge weighting |
+| **ARTEMIS** | BGP updates, directed link history, operator configuration | Authorization checks + known-link lookup | Stage 1 and optional Stage 2 for Type-N, N ≥ 2 |
+| **BEAM** | BGP paths, AS relationships, recent routing observations | Routing role embedding + path difference (DTW) | Adaptive score and VP-count gates; no named manual rule set |
+| **HEAP** | Candidate alarms / subMOAS events, BGP, IRR and TLS measurements | IRR graph search + topology reasoning + TLS key comparison | Rule-based legitimacy inference |
+| **Argus** | BGP updates, routing history, candidate live IPs and active measurements | Novelty checks + Pearson correlation | OA/AA/PA triggers and persistence gate |
 
-### 7.2 Data sources
+### 7.2 Input types
 
-Only the data used by the system to reach a decision are listed, not those used by the authors for simulation or validation.
+X indicates that the information is used by the system itself. A dash means it is not an identified detector input. Sources used only for evaluation (e.g., ROAs for Argus validation) are excluded.
 
-| Data source | METIS | ARES | ARTEMIS | BEAM | HEAP | Argus |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| Routing history | — | X | X | X | — | X |
-| CAIDA AS Relationships | X | X | — | X | — | — |
-| ASRank | — | X | — | — | — | — |
-| AS location | X | X | — | — | — | — |
-| RIR registration records | X | — | — | — | — | — |
-| IRR | — | — | — | — | X | — |
-| Operator configuration (local ground truth) | — | — | X | — | — | — |
-| External alarms | — | — | — | — | X | — |
-| Active measurements | — | — | — | — | X | X |
+| Input type | Brief description | METIS | ARES | ARTEMIS | BEAM | HEAP | Argus |
+|---|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| BGP routing data | Prefix, origin ASN and AS-PATH from RIBs / updates; VP identity where required | X | X | X | X | X | X |
+| Historical routing state | Previously observed paths, links, origins, trees or score distributions used as reference | — | X | X | X | — | X |
+| CAIDA AS Relationships | Inferred AS adjacencies and business relationships (including historical links for METIS) | X | X | — | X | — | — |
+| ASRank / AS attributes | AS hierarchy, rank, category or size used to characterize links | X | X | — | — | — | — |
+| AS location | Country or geographical distance used to characterize paths or links | X | X | — | — | — | — |
+| RIR registration | Registered and reserved ASNs, used to assess the validity of new ASNs | X | — | — | — | — | — |
+| IRR | Registered AS/prefix and policy attributes; METIS uses auxiliary AS information, HEAP uses registry relationships as evidence | X | — | — | — | X | — |
+| Operator configuration | Protected prefixes, authorized origins and neighbors supplied by the operator | — | — | X | — | — | — |
+| External alarms | Candidate events from another detector; HEAP can also extract strict subMOAS candidates | — | — | — | — | X | — |
+| TLS measurements / key history | Current and previously recorded public keys of TLS-enabled hosts | — | — | — | — | X | — |
+| Candidate live IPs | Previously reachable hosts identified from traceroute and DNS data | — | — | — | — | — | X |
+| Active reachability measurements | Ping responses from route servers and looking glasses, paired with their BGP routes | — | — | — | — | — | X |
 
-**What each source is**
-
-- **Routing history**: what the system has already observed and stored as a reference, such as past links and origins (ARTEMIS, Argus), normal routing trees (ARES), or recent route changes used to set the thresholds (BEAM).
-- **CAIDA AS Relationships**: a public dataset that lists which ASes are connected and whether they are customer–provider or peers.
-- **ASRank**: a CAIDA ranking that indicates how high an AS is in the Internet hierarchy.
-- **AS location**: the country or geographical position of an AS.
-- **RIR registration records**: the records of the five regional registries that assign AS numbers; METIS also uses the list of reserved AS numbers.
-- **IRR**: Internet Routing Registries, public databases in which operators declare who manages a prefix, which AS may announce it, and their routing policies.
-- **Operator configuration (local ground truth)**: the list, provided by the network operator, of its own prefixes, authorized origin ASes, and neighbor ASes.
-- **External alarms**: suspicious events reported by another detection system, which HEAP receives as input.
-- **Active measurements**: real traffic sent to the affected prefix to see what responds: TLS connections in HEAP, `ping` in Argus.
+METIS's six-month CAIDA reference is included under CAIDA AS Relationships rather than counted as a separate BGP-history input. AS attributes and IRR data can overlap; rows are information categories, not independent datasets.
 
 ### 7.3 Methods
 
-| Method | METIS | ARES | ARTEMIS | BEAM | HEAP | Argus |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| Comparison with known links or origins | X | — | X | — | — | X |
-| Comparison with the operator configuration | — | — | X | — | — | — |
-| Link prediction (SEAL) | X | — | — | — | — | — |
-| Observed Prefix’s Routing Tree (OPRT) | — | X | — | — | — | — |
-| Weighted Edit Distance (WED) | — | X | — | — | — | — |
-| Clustering | — | X | — | — | — | — |
-| Routing role embedding | — | — | — | X | — | — |
-| Path difference | — | — | — | X | — | — |
-| Search for registered relationships | — | — | — | — | X | — |
-| TLS key comparison (Cryptographic Assurance) | — | — | — | — | X | — |
-| Hijacking fingerprint (Pearson correlation) | — | — | — | — | — | X |
-
-**What each method means**
-
-- **Comparison with known links or origins**: checks whether a link between two ASes, the origin of a prefix, or a sequence of three ASes has been seen before; if not, it must be examined. METIS and ARTEMIS check links only; Argus checks all three (Adjacency, Origin, and Policy Anomaly).
-- **Comparison with the operator configuration**: checks whether the announced prefix, its origin AS, and its neighbor AS are among those authorized by the operator.
-- **Link prediction (SEAL)**: a neural network estimates, from the known AS graph, how likely it is that a never-seen link between two ASes really exists.
-- **Observed Prefix's Routing Tree (OPRT)**: the tree formed by all the AS-PATHs that the vantage points use to reach a prefix, with the origin AS as its root.
-- **Weighted Edit Distance (WED)**: measures how different two routing trees are by adding up the weights of the links that must be added, removed, or changed to turn one into the other.
-- **Clustering**: groups the prefixes of the same origin AS that have similar routing trees; a new group that does not fit the existing ones is a possible anomaly.
-- **Routing role embedding**: represents each AS as a numerical vector, so that ASes with a similar position and similar neighbors in the Internet have similar vectors.
-- **Path difference**: a score of how much the roles of the ASes change between the old and the new path of a route; a high score means an unusual change.
-- **Search for registered relationships**: looks in the IRR data for a chain of records that links the two ASes, or the prefix to its suspected origin; if it exists, the event is considered legitimate.
-- **TLS key comparison (Cryptographic Assurance)**: checks whether a server in the prefix still presents the same public key as before the event; if so, the traffic is assumed to reach the legitimate owner.
-- **Hijacking fingerprint (Pearson correlation)**: measures whether the observation points that receive the suspicious route are the same ones that can no longer reach the prefix; a value close to 1 indicates a hijacking.
+| Method | Brief description | METIS | ARES | ARTEMIS | BEAM | HEAP | Argus |
+|---|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| Known routing element lookup | Compares observed links, origins or AS sequences with stored references | X | — | X | — | — | X |
+| Local authorization comparison | Checks an announcement against operator-authorized prefixes, origins and neighbors | — | — | X | — | — | — |
+| Link prediction (SEAL) | Learns to estimate the plausibility of an unseen link from the AS graph and node attributes | X | — | — | — | — | — |
+| Observed Prefix's Routing Tree (OPRT) | Organizes observed paths for a prefix into a tree-like structure rooted at the origin AS | — | X | — | — | — | — |
+| Weighted Edit Distance (WED) | Sums insertion, deletion and weight-change costs when comparing two OPRTs | — | X | — | — | — | — |
+| Clustering | Groups prefixes of one origin AS with structurally similar OPRTs | — | X | — | — | — | — |
+| Routing role embedding | Learns AS vectors that encode proximity and hierarchy from AS relationships | — | — | — | X | — | — |
+| Path difference (DTW) | Aligns old and new AS-PATHs and measures routing-role changes | — | — | — | X | — | — |
+| IRR graph search | Finds administrative/business or resource-authorization relationships linking the entities in an alarm | — | — | — | — | X | — |
+| Topology reasoning | Examines the relative position of the victim and suspected origin in observed paths | — | — | — | — | X | — |
+| Cryptographic assurance | Compares current TLS public keys with pre-event keys | — | — | — | — | X | — |
+| Hijacking fingerprint | Correlates anomalous-route status and host reachability across observation points | — | — | — | — | — | X |
 
 ### 7.4 Heuristic rules
 
-A **heuristic** is a rule or weight designed by hand, based on how routing or attacks *usually* behave, that is used to select, confirm, or discard a suspicious event. It is not learned by a model, although its threshold may be computed from data. It can be wrong even when the data are correct, because legitimate events can break it and attackers can try to satisfy it.
+This matrix groups recurring heuristic assumptions by category, rather than counting individual implementation rules. Numerical gates and weighting assumptions can overlap with methods in Section 7.3; see Section 7.5 for the counting convention.
 
 | Heuristic | METIS | ARES | ARTEMIS | BEAM | HEAP | Argus |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
@@ -144,6 +125,21 @@ A **heuristic** is a rule or weight designed by hand, based on how routing or at
 - **Event duration**: short-lived changes are ignored because they are often temporary instability.
 - **Evidence of legitimacy**: the event is considered legitimate if there is a plausible relationship between the ASes, or between the prefix and its origin AS.
 
+
+### 7.5 Number of heuristic rules and parameters
+
+There is no meaningful single total: a handcrafted rule, an input feature, a cutoff, and a learned model parameter are different objects. Counts below are an analytical inventory, not counts claimed by the authors. A numerical gate can also belong to a named rule (e.g., ARES H2); do not add the columns to obtain a total.
+
+| System | Explicit handcrafted rule families (count) | Heuristic weighting factors | Distinct numerical decision cutoffs (count) | Additional operational settings |
+|---|---|---|---|---|
+| **METIS** | **10**: 3 Type-1 + 7 Type-2 | 2 fixed score increments (+1, −2), applied across seven rules | **4**: SEAL 0.8; AS-PATH length 9; ASN edit distance 1; suspicion-score boundary 0 | Reliable-link history: 6 months |
+| **ARES** | **4**: H1–H4 | **5** factors: link frequency, geographic distance, ASRank adjustment, VP count, depth from origin; coefficients 0.6/0.4, C1=C2=1000, depth factor 2 | **2** distinct values: adaptive θ (knee + 4 MAD) and cluster size 10 (different comparisons in main-cluster selection and H2) | Prefix stability 3 min; snapshots 5 min; H4 link selection count not reported |
+| **ARTEMIS** | **2** Stage 1 rules; optional Stage 2 adds **2** checks (reverse-link recheck and monitor-count gate) | None | **1** optional cutoff: distinct monitor count (2, 4, 20 evaluated) | Link history 10 months; Stage 2 wait 5 min in evaluation |
+| **BEAM** | **0** named manual filters of the METIS/ARES type; one explicit VP-count assumption | Proximity and hierarchy are learned, not manually fixed feature weights | **2**: adaptive path-difference and VP-count thresholds | 2-hour reference window in the evaluation; model training hyperparameters excluded |
+| **HEAP** | **3** evidence-filter families (IRR, topology, TLS), of which **2** are heuristic inference families; IRR has two alternative evidence categories | None | **0** tunable numerical cutoffs; existence of valid evidence suffices | Collection intervals: BGP 2 h, IRR daily; TLS measurement availability |
+| **Argus** | **3** novelty triggers (OA, AA, PA); stable-event persistence is classified under the numerical gates | None | **2**: correlation μ=0.6; duration T=10 s | Observation 120 s; sampling 1 s; 40 eyes in the reference experiment; history expiry 2 months |
+
+Counts are based on the detailed rules in Section 8. The METIS length and suspicion-score settings and Argus eye-range details are inherited from the earlier comparison; where the accessible author materials do not expose the full experimental analysis, these values should be checked against the full papers before treating them as independently verified.
 
 ## 8. Heuristic rules and thresholds
 
@@ -277,7 +273,97 @@ OA, AA, and PA only select the events to examine. The decision depends on the co
 | Number of eyes | 40–80 per event | Minimum: hardcoded, justified by a test; maximum: hardcoded, unjustified |
 | Removal of inactive entries | 2 months | Hardcoded, unjustified |
 
-**In short:** only ARES and BEAM compute their main thresholds from data, and both keep hardcoded constants inside the calculation.
+**In short:** ARES and BEAM derive their main decision cutoffs from observed data; the other systems primarily use fixed or operator-selected cutoffs, or evidence-based decisions without tunable numerical thresholds. BEAM retains fixed operational settings, while ARES also uses fixed constants in threshold computation.
+
+## 9. Validation: real events and ground truth
+
+Evaluation against observed BGP data is not automatically validation against confirmed hijacks. Known incidents, controlled experiments, synthetic positives, presumed benign events, and operator-verified alarms provide different levels of evidence.
+
+| System | Real-world evidence and validation procedure | Additional data / experimental setup | Reported outcome and limitation |
+|---|---|---|---|
+| METIS [1] | 18 historical path-hijacking incidents; month-long replay of RIPE RIS rrc00 updates (November 2021) | 7,000 observed AS-PATHs from a November 2021 RIB, with synthetic misconfiguration, poisoning and forged-path cases | 7/18 historical incidents detected in the authors' slides; simulation precision and recall above 80% in the paper abstract. Approximately 80.2% fewer unseen links passed to verification; this is not an 80.2% gain in detection accuracy. |
+| ARES [2, §5.1, Table 4; §5.2–5.5] | 12 historical incidents (Cho et al. dataset plus two 2022 events); e.g., Facebook 2011, Defcon 2008, Zayo and Amazon 2022. Match reported prefix and hijacker against replay alarms. Enzu 2015 is a route leak, not a confirmed malicious hijack. | RIS rrc00/rrc03 historical RIB + updates; 1,706 simulated positive scenarios and 1,706 sampled routing changes assumed benign; October 2024 deployment on rrc03 | 12/12 historical incidents flagged; sampled-negative FPR 1.06%; 1.49 billion updates processed in deployment. Reported deployment precision ~63% on assessed alarms, not directly comparable with synthetic recall. |
+| ARTEMIS [3, §§III–V, VII] | Controlled experiments involving authorized PEERING testbed prefixes announced on the real Internet, with known legitimate and hijacker ASes. This is controlled ground truth, not a historical attack replay. | Type-0/1/2 testbed scenarios; historical public BGP data (March 2017) for potential false alarms; CAIDA topology simulations | Demonstrates detection and mitigation in real routing conditions and estimates visibility/alert trade-offs. Historical suspicious new links are not all independently labeled. |
+| BEAM [4, evaluation and validation appendix] | 18 RouteViews datasets, each associated with a previously confirmed routing anomaly (including hijacks and route leaks); one-month live deployment at a large ISP | More than 11 billion announcements; subsequent alarm assessment using routing evidence and operational interpretation | All 18 known anomalies detected in the authors' benchmark; at most 5 false alarms per dataset; 497 true anomalies and 1.65 false alarms/day in ISP deployment. These are routing anomalies, not exclusively path hijacks. |
+| HEAP [5, §V, Tables IV and X] | 14,050 unique strict subMOAS events observed in August 2015 (RouteViews Oregon); 85 external BGPmon alarms, 61 distinct cases covered by HEAP | IRR snapshots, event-specific AS topology and pre-event/current TLS keys; retrospective BGPmon validation has limited scan evidence | 7,998/14,050 events (56.93%) legitimized; 7/85 reported alarms identified as false positives. Unresolved events are not confirmed attacks, and recall for path hijacks is not measured. |
+| Argus [6, authors' IMC slides 19–35] | Live monitoring from May 2011; operator contact in March–April 2012 (10 of 31 alarms confirmed, no objections); ROA and IRR cross-checks. Case studies include CERNET/CERNET-2 routing incident, traffic-engineering misconfiguration and policy violations. | ~40,000 anomalies, 220 stable hijackings reported; ROA subset 266 anomalies and IRR subset 3,988 anomalies | Reported FPR 0% on the ROA subset and 0.2% on the IRR subset, using μ=0.6, T=10 s and 40 eyes. These subset checks and confirmations are incomplete ground truth, not proof of global recall. Argus primarily detects reachability-disrupting events. |
+
+The historical datasets differ in incident selection, event type and labeling. Results cannot be ranked as if they were measured on one common benchmark.
+
+## 10. Ablation, parameter sensitivity and robustness
+
+- **Component/feature ablation:** remove or add a rule, feature or evidence source; compare results with the complete system on the same data.
+- **Parameter sensitivity:** change a cutoff or weight and measure the resulting change in effectiveness or cost.
+- **Input robustness:** deliberately degrade a reference or observation dataset while holding events and labels fixed, e.g., remove observations, corrupt labels or inject missingness/noise.
+- **Scenario coverage:** evaluate different real or simulated event types. This tests generalization across scenarios but does not, by itself, establish robustness to input corruption.
+
+Detection effectiveness (precision, recall, FPR, false alarms) is separate from computational/operational efficiency (latency, CPU, RAM, verification overhead).
+
+### 10.1 Effect of changing or removing components and parameters
+
+| System | Experiment in the original work | Effect on detection / workload | What is not established |
+|---|---|---|---|
+| METIS [1] | SEAL cutoff sensitivity; comparisons against unseen-link monitoring. Author presentation reports performance around the 0.8 cutoff. | ~80% classification accuracy/recall at the chosen cutoff in the crafted Type-2 evaluation; ~80.2% reduction in links passed on for verification in the November 2021 replay. | No isolated leave-one-rule-out result for the 10 rules verified in the accessible sources. The link-prediction test is not a measurement of every rule's marginal effect. |
+| ARES [2, §4.2 Table 3; §5.1 Table 4] | Nine frequency/geography weight combinations; counts candidates filtered by H1–H4 in historical replay. | At 0.1/0.9: 5/6 incidents, 53 alarms; 0.6/0.4: 6/6, 108 alarms; 0.9/0.1: 6/6, 128 alarms. H4 removes the most candidates (211 summed over Table 4 rows). | Filter counts are not an independent removal experiment: rules may interact. The weight tuning uses historical cases also involved in evaluation; Table 3 also reports 6/6 at 0.3/0.7 and 0.4/0.6, so the chosen ratio is not demonstrated to be globally optimal. |
+| ARTEMIS [3, §V-D, Fig. 4] | Before/after Stage 1, optional Stage 2, different visibility cutoffs, public monitor history vs local router history. | With 2, 4 and 20 monitors required, respectively 83%, 94% and 97% of origin ASes would receive at most one monthly alert in the studied trace. Higher cutoffs reduce alerts but can lose low-visibility attacks; Stage 2 adds delay. | Alert reduction alone does not measure precision on a fully labeled dataset. No independent ablation of each Stage 1 rule verified. |
+| BEAM [4] | Replaces the path-comparison/representation method with baselines under a common alarm aggregator (edit distance, Jaccard, LINE, MARINE, node2vec, SDNE, AP2Vec and others). | BEAM detects all 18 confirmed benchmark events; baseline methods miss events or generate more alarms. | Method substitution is not leave-one-feature-out ablation of proximity, hierarchy or either decision gate. External threshold sensitivity is documented below. |
+| HEAP [5, §V-B, Table IV] | Runs IRR, topology and TLS filters separately and reports their overlap and exclusive contributions. | Combined 7,998 legitimized events; unique contributions IRR 3,660, topology 749, TLS 1,244. Removing any one filter reduces legitimization coverage (see below). | Not a controlled attack recall experiment; legitimate-event coverage is not hijack precision or recall. |
+| Argus [6] | Correlation/duration cutoff and observation-point count influence false-positive evaluation; reference configuration μ=0.6, T=10 s, 40 eyes. | The authors' slides report the subset FPRs in §9 for the reference configuration. | Full sensitivity curves and isolated OA/AA/PA ablation could not be independently retrieved from the accessible project page and slides. |
+
+**ARES — rule contribution (derived from Table 4):** sums of filtered candidates across the 12 reported event rows: H1 = 36; H2 = 25; H3 = 91; H4 = 211. These totals count filtering outcomes, not unique false positives, and may include overlapping observation periods.
+
+**HEAP — estimated effect of removing one filter (derived from §V-B):** with a union-of-evidence decision and the same events, removing a filter eliminates exactly its exclusively legitimized cases, assuming the remaining outputs do not change.
+
+| Configuration | Legitimized events | Share of 14,050 events |
+|---|---:|---:|
+| All filters | 7,998 | 56.93% |
+| Without IRR | 4,338 | 30.88% |
+| Without topology | 7,249 | 51.59% |
+| Without TLS | 6,754 | 48.07% |
+
+This calculation is not a new experiment, and failure to legitimize is not equivalent to detecting an attack.
+
+**Independent comparison:** ARES also evaluates BEAM with its automatic thresholds versus adjusted thresholds (§5.2, Tables 5–7 and Appendix B). Adjusting both BEAM thresholds improves recall in many simulated scenarios, but sampled-negative FPR rises from 0.88% (15 alarms) to 4.75% (81 alarms). This is separate evidence from the original BEAM paper; it shows sensitivity to threshold selection and dataset transfer, not noise robustness.
+
+### 10.2 Robustness under input perturbation
+
+| System | Perturbation of input data tested? | Experimental evidence / limit |
+|---|---|---|
+| METIS | Not verified | Synthetic alterations of AS-PATHs create labeled anomaly cases. This tests detection on different attack scenarios, not controlled corruption of the reference graph or loss of VP data while retaining the same labeled events. |
+| ARES | Not verified as controlled input degradation | §5.2 varies event scenarios and mixes simulated positive routing trees with real routing data. The authors use MAD to stabilize their threshold against noise; an explicit controlled missing-link, label-noise or VP-dropout experiment was not identified in the paper. |
+| ARTEMIS | Partial — observation source variation | §§III–V compare visibility from different monitoring services and use simulation to study the addition of local router information. This tests reliance on observation coverage, not a systematic random corruption/dropout experiment. |
+| BEAM | **Yes — explicit reference-graph perturbation** | Four strategies: random label flips and deletions (R1/R2); label flips and deletions targeting low-visibility AS relationships (W1/W2). Models are retrained separately, five runs per setting, 95% confidence intervals. At 20% corruption, at least 17/18 known events are detected and fewer than 40 false alarms are reported across the benchmark. [4, robustness evaluation] |
+| HEAP | Not verified as controlled input degradation | §V studies real variation in IRR coverage/record availability and the contribution of independent filters. No systematic injection of corrupted IRR records, missing keys or measurement errors was identified. |
+| Argus | Not verified as controlled input degradation | Correlation is designed to tolerate inconsistent observations and the authors evaluate operator/registry cross-checks. The accessible presentation and project page do not establish a controlled loss, delay or corruption experiment. |
+
+The BEAM result applies to AS-relationship data used to train the model, not to arbitrary corruption of live BGP updates or biased selection of RouteViews/RIPE RIS collectors. The distinction matters for path-hijacking detection under partial visibility.
+
+## 11. Proposed common robustness evaluation (future work)
+
+These experiments are proposed, not reported results. Use the same fixed labeled event benchmark, the same time-separated training and test periods, and preserve the original detector configurations as baselines.
+
+| Test | Perturbation / ablation | Question |
+|---|---|---|
+| Rule / feature ablation | Remove one heuristic, scoring factor or evidence source at a time; additionally evaluate the unfiltered baseline | Which component contributes to detection and verification cost? |
+| Threshold sensitivity | Sweep each cutoff independently and selected interactions; calibrate on training/validation data only | Is effectiveness stable around the operating point? |
+| Random VP dropout | Remove 10%, 20%, 30% and 50% of observations; repeat with multiple seeds | How sensitive is detection to missing observations? |
+| Structured VP dropout | Remove collectors or groups by geographic region, AS hierarchy or observation coverage | Does collector bias affect recall or produce additional false alarms? |
+| AS graph corruption | Delete or add a controlled percentage of edges, or flip relationship labels; keep events fixed | How sensitive are topology-based features and embeddings to incomplete or incorrect reference graphs? |
+| Temporal degradation | Drop or delay a controlled percentage of BGP updates; preserve within-stream order where relevant | How much does missing or delayed information affect accuracy and detection latency? |
+| Data-plane degradation (HEAP / Argus) | Remove a controlled percentage of probe results or key observations in offline replay | How much does unavailable active evidence affect classification and abstention? |
+
+Report event-level precision, recall, F1, FPR on labeled benign events, false alarms per day, detection latency, processing time, memory, and verification load. For HEAP, use legitimacy coverage and false legitimization rate on independently labeled alarms rather than treating unverified alarms as detected attacks. Report mean and variability across repeated runs; separate event coverage from classification performance and avoid using test labels to tune thresholds.
+
+**Relevance to path-hijacking research:** a detector can be robust across attack types but fragile to incomplete routing visibility. Structured collector dropout, in addition to random dropout, is needed to evaluate bias-sensitive methods.
+
+### Evaluation source notes
+
+- [1] [METIS author's conference presentation, May 2023](https://www.cgtf.net/wp-content/uploads/2023/07/Detecting-Fake-AS-PATHs.pdf) and [publication abstract](https://research-information.bris.ac.uk/en/publications/metis-detecting-fake-as-paths-based-on-link-prediction/). Full published text was not independently retrieved for this revision.
+- [2] [ARES full paper](https://www.usenix.org/system/files/usenixsecurity25-tao.pdf), §§4.2, 5 and Appendix B.
+- [3] [ARTEMIS full paper](https://publications.ics.forth.gr/_publications/08481500.pdf), §§III–V and VII.
+- [4] [BEAM publication](https://www.usenix.org/conference/usenixsecurity24/presentation/chen-yihao), [authors' arXiv preprint](https://arxiv.org/abs/2402.16025); robustness and baseline-comparison results checked against indexed full-text passages from the preprint; the publisher PDF could not be independently opened in this revision.
+- [5] [HEAP author manuscript](https://www.leitwert.net/static/pdf/JSAC.2016.2558978.pdf), §V.
+- [6] [Argus authors' IMC presentation](https://rma.cs.tsinghua.edu.cn/argus.pdf) and [project methodology](https://rma.cs.tsinghua.edu.cn/argus/). Full ACM paper was not independently retrieved; unverified tests are not labeled absent.
 
 ## PAPER
 
